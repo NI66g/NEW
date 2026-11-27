@@ -3,6 +3,7 @@
 Smart Computer Peripheral Return & Dispute Risk Copilot
 專為資管系畢業專題設計之原型系統 (MVP)
 技術棧：Python + Streamlit + SQLite + Plotly
+最後喚醒維護更新時間：2026-11-27 16:43:57
 """
 
 import streamlit as st
