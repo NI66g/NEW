@@ -2517,6 +2517,8 @@ def navigate_to(page_slug: str, step: str = "main", preserve_params: bool = Fals
 
     if auth_tok:
         st.query_params["auth"] = auth_tok
+    if st.query_params.get("embed"):
+        st.query_params["template"] = "true"
     st.query_params["page"] = page_slug
     st.query_params["step"] = step
 
@@ -2553,6 +2555,146 @@ def sync_state_to_parent(page_slug: str, step: str = "main", auth_tok: str = "",
         """, height=0, width=0)
     except Exception:
         pass
+
+def inject_embed_chrome_guard():
+    """
+    持續偵測並自動移除 Streamlit Cloud 外層白框、上下左右白邊與底部 Built with Streamlit / Fullscreen 列。
+    同時確保 query_params 中的 template=true 不被遺失。
+    """
+    try:
+        if st.query_params.get("embed") and st.query_params.get("template") != "true":
+            st.query_params["template"] = "true"
+    except Exception:
+        pass
+
+    st.components.v1.html("""
+    <script>
+    (function() {
+      const STYLE_ID = "auto-hide-st-chrome-guard";
+      const CSS_TEXT = [
+        'div[class*="_container_1upux"],',
+        'div[class*="embeddedAppMetaInfoBar"],',
+        'div[class*="EmbeddedAppMetaInfoBar"],',
+        'div[class*="viewerBadge"],',
+        'div[class*="ViewerBadge"],',
+        'a[href*="utm_medium=oembed"],',
+        'footer, [data-testid="stFooter"],',
+        '[data-testid="stDecoration"], #stDecoration {',
+        '  display: none !important;',
+        '  visibility: hidden !important;',
+        '  height: 0 !important;',
+        '  min-height: 0 !important;',
+        '  max-height: 0 !important;',
+        '  margin: 0 !important;',
+        '  padding: 0 !important;',
+        '  border: none !important;',
+        '  opacity: 0 !important;',
+        '  pointer-events: none !important;',
+        '  overflow: hidden !important;',
+        '}',
+        'div[class*="_embed_"],',
+        'div[class*="_streamlitAppContainer_"],',
+        'div[class*="_stateContainer_"] {',
+        '  border: 0 !important;',
+        '  border-width: 0 !important;',
+        '  border-radius: 0 !important;',
+        '  padding: 0 !important;',
+        '  margin: 0 !important;',
+        '  box-shadow: none !important;',
+        '  outline: none !important;',
+        '}',
+        'iframe[title="streamlitApp"] {',
+        '  border: 0 !important;',
+        '  width: 100% !important;',
+        '  height: 100% !important;',
+        '  min-height: 100dvh !important;',
+        '}'
+      ].join("\\n");
+
+      function cleanWindow(win) {
+        if (!win) return;
+        try {
+          const doc = win.document;
+          if (!doc) return;
+
+          if (!doc.getElementById(STYLE_ID)) {
+            const style = doc.createElement("style");
+            style.id = STYLE_ID;
+            style.textContent = CSS_TEXT;
+            (doc.head || doc.documentElement).appendChild(style);
+          }
+
+          // 隨時偵測並移除或隱藏底部白條與白框元素
+          const barSelectors = [
+            'div[class*="_container_1upux"]',
+            'div[class*="embeddedAppMetaInfoBar"]',
+            'div[class*="EmbeddedAppMetaInfoBar"]',
+            'div[class*="viewerBadge"]',
+            'div[class*="ViewerBadge"]'
+          ].join(",");
+          doc.querySelectorAll(barSelectors).forEach(function(el) {
+            if (el && el.parentNode) {
+              const txt = (el.textContent || "");
+              if (txt.includes("Built with Streamlit") || txt.includes("Fullscreen") || el.className.toString().includes("1upux")) {
+                el.remove();
+              } else {
+                el.style.setProperty("display", "none", "important");
+                el.style.setProperty("height", "0", "important");
+              }
+            }
+          });
+
+          // 移除含有 Built with Streamlit 的獨立 bottom bar 容器
+          doc.querySelectorAll('a[href*="utm_medium=oembed"]').forEach(function(a) {
+            const box = a.closest('div[class*="_container_"]') || a;
+            if (box && box.parentNode) box.remove();
+          });
+
+          // 清除外層 embed 白框與底部 padding
+          doc.querySelectorAll('div[class*="_embed_"]').forEach(function(el) {
+            el.style.setProperty("border", "0", "important");
+            el.style.setProperty("border-radius", "0", "important");
+            el.style.setProperty("padding-bottom", "0", "important");
+            el.style.setProperty("box-shadow", "none", "important");
+          });
+
+          // 若同源外層網址遺失 template=true，自動補回
+          try {
+            if (win.location && win.location.search) {
+              const sp = new win.URLSearchParams(win.location.search);
+              if (sp.has("embed") && sp.get("template") !== "true") {
+                sp.set("template", "true");
+                const newUrl = win.location.pathname + "?" + sp.toString() + win.location.hash;
+                win.history.replaceState(win.history.state, "", newUrl);
+              }
+            }
+          } catch (e) {}
+
+          // 安裝 MutationObserver 持續監控動態重建
+          if (!win.__stChromeGuardObserved && doc.body) {
+            win.__stChromeGuardObserved = true;
+            const obs = new MutationObserver(function() { cleanWindow(win); });
+            obs.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+          }
+        } catch (e) {
+          // 跨網域 (例如 Vercel top window) 安全略過
+        }
+      }
+
+      function runSweep() {
+        const targets = [];
+        try { if (window.parent && window.parent !== window) targets.push(window.parent); } catch (e) {}
+        try { if (window.parent && window.parent.parent && window.parent.parent !== window.parent) targets.push(window.parent.parent); } catch (e) {}
+        targets.forEach(cleanWindow);
+      }
+
+      runSweep();
+      if (!window.__stChromeGuardTimer) {
+        window.__stChromeGuardTimer = setInterval(runSweep, 800);
+      }
+    })();
+    </script>
+    """, height=0, width=0)
 
 def hash_password(password: str) -> str:
     """密碼 SHA-256 安全雜湊運算"""
@@ -4217,6 +4359,8 @@ def analyze_return_request(category, product_name, reason, image_file, api_key="
 # ==========================================
 # 3. 會員帳號驗證與系統側邊欄導航 (帳號登入制)
 # ==========================================
+inject_embed_chrome_guard()
+
 if "current_user" not in st.session_state:
     st.session_state["current_user"] = None
 
@@ -4447,7 +4591,12 @@ with st.container(key="top_navigation_bar"):
         if st.button("登出", key="btn_top_logout", type="secondary", use_container_width=True):
             st.session_state["current_user"] = None
             st.session_state["admin_authenticated"] = False
+            keep_embed = st.query_params.get("embed")
+            keep_template = st.query_params.get("template")
             st.query_params.clear()
+            if keep_embed:
+                st.query_params["embed"] = keep_embed
+                st.query_params["template"] = keep_template or "true"
             st.components.v1.html("""
             <script>
             try {

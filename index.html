@@ -563,10 +563,10 @@
       if (state.order) params.set("order", state.order);
       if (state.q) params.set("q", state.q);
 
-      // 傳遞頂層其他額外參數
+      // 傳遞頂層其他額外參數 (保護 embed 與 template 不被覆寫)
       const currentUrlParams = new URLSearchParams(window.location.search);
       for (const [k, v] of currentUrlParams.entries()) {
-        if (!["backend", "page", "step", "auth", "order", "q", "embed"].includes(k)) {
+        if (!["backend", "page", "step", "auth", "order", "q", "embed", "template"].includes(k)) {
           params.set(k, v);
         }
       }
@@ -716,6 +716,21 @@
       const targetSrc = buildIframeUrl(state);
       iframe.onload = onFrameLoaded;
       iframe.src = targetSrc;
+
+      // 持續監控 iframe src，確保 embed=true&template=true 不會被移除
+      if (!window.__embedParamGuardTimer) {
+        window.__embedParamGuardTimer = setInterval(() => {
+          const f = document.getElementById("app-frame");
+          if (!f || !f.src) return;
+          try {
+            const u = new URL(f.src);
+            if (u.searchParams.get("embed") === "true" && u.searchParams.get("template") !== "true") {
+              u.searchParams.set("template", "true");
+              f.src = u.toString();
+            }
+          } catch (err) {}
+        }, 1000);
+      }
 
       // 網址列同步
       syncUrlToBrowser(state, false);
