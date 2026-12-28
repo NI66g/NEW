@@ -4440,7 +4440,6 @@ if current_user is None:
                 st.error(msg)
 
         st.markdown("---")
-        st.caption("💡 **專題評審與口試展示專用快速體驗通道（點擊即可自動登入）：**")
         qc1, qc2 = st.columns(2)
         with qc1:
             if st.button("🛡️ 快速以【管理方 (stillni)】身分登入", use_container_width=True):
