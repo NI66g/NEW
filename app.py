@@ -4136,7 +4136,6 @@ def render_status_management_block(row, target_email):
     管理端申請單狀態自由切換與 Email 通知觸發組件
     包含四種狀態：待審核、需補件、已通過、已駁回
     提供快捷反悔/改判按鈕 (如：已通過時可一鍵變回待審核或直接駁回)
-    提供 st.selectbox 選擇目標狀態，旁邊附帶 st.button("更新審核狀態")
     點擊後同步寫入資料庫，並透過 Gmail SMTP 發送【3C退貨審核通知】通知信
     """
     cur_stat = row['status']
@@ -4201,32 +4200,14 @@ def render_status_management_block(row, target_email):
             if st.button("⏪ 變回「待審核」", key=f"btn_revert_pending_{row['id']}", use_container_width=True):
                 _do_status_update(row, target_email, new_status="待審核", default_comment="管理員已重置為待審核狀態。")
 
-    # 2. 通用下拉選單與自訂備註 (支援任意四種狀態互轉)
+    # 2. 自訂審核備註
     st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
-    status_opts = ["待審核", "需補件", "已通過", "已駁回"]
-    cur_idx = status_opts.index(cur_stat) if cur_stat in status_opts else 0
-
-    stat_c1, stat_c2 = st.columns([2.5, 1.5])
-    with stat_c1:
-        sel_target_status = st.selectbox(
-            "或由此下拉選單選擇目標狀態",
-            options=status_opts,
-            index=cur_idx,
-            key=f"univ_sel_status_{row['id']}"
-        )
-    with stat_c2:
-        st.markdown("<div style='margin-top: 28px;'></div>", unsafe_allow_html=True)
-        update_status_btn = st.button("🔄 更新審核狀態", key=f"univ_btn_status_{row['id']}", type="primary" if cur_stat == "待審核" else "secondary", use_container_width=True)
-
-    stat_note = st.text_input(
+    st.text_input(
         "自訂審核備註 / 說明 (選填，將完整呈現於通知 Email 與案件紀錄)：",
         value="",
         placeholder="例：店長覆核撤銷核准，改為駁回；或輸入給客戶的詳細補充指示...",
         key=f"univ_note_status_{row['id']}"
     )
-
-    if update_status_btn:
-        _do_status_update(row, target_email, new_status=sel_target_status, custom_comment=stat_note.strip())
 
 
 # ==========================================
