@@ -56,14 +56,14 @@
 
     /* 
       Seamless Fullscreen Iframe:
-      Matches main viewport height perfectly (100% / 100dvh) without artificial bottom overflow clipping.
+      Matches main viewport height perfectly (100% / 100dvh) with zero border or crop.
     */
     iframe {
       position: absolute;
-      top: -2px;
-      left: -2px;
-      width: calc(100% + 4px);
-      height: calc(100% + 4px);
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
       border: 0 !important;
       border-width: 0 !important;
       outline: none !important;
@@ -446,7 +446,6 @@
       marginheight="0"
       allow="camera; microphone; clipboard-read; clipboard-write; display-capture"
       loading="eager"
-      onload="onFrameLoaded()"
     ></iframe>
   </main>
 
@@ -556,6 +555,7 @@
       const sep = targetSrc.includes("?") ? "&" : "?";
       let params = new URLSearchParams();
       params.set("embed", "true");
+      params.set("template", "true");
 
       if (state.page) params.set("page", state.page);
       if (state.step && state.step !== "main") params.set("step", state.step);
@@ -714,6 +714,7 @@
       if (extLink) extLink.href = state.backend;
 
       const targetSrc = buildIframeUrl(state);
+      iframe.onload = onFrameLoaded;
       iframe.src = targetSrc;
 
       // 網址列同步
