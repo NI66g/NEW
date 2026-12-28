@@ -4541,13 +4541,12 @@ if menu == "📝 提交退換貨申請":
                 else:
                     st.error(f"⚠️ **此訂貨編號已被使用**（目前案件狀態：`{dup_status}`），除「需補件」狀態外，其餘狀態均不得重複使用並發送申請！")
         
-        # 聯絡電子信箱：預設為空字串，以 placeholder 顯示提示（包含登入者信箱提示），使用者無須手動刪除即可直接輸入
+        # 聯絡電子信箱：預設為空字串，不顯示範例信箱提示
         default_email = current_user.get("email", "") if current_user else ""
-        sample_email = f"例如：{default_email}" if default_email else "例如：user@example.com"
         if "app_return_customer_email" not in st.session_state:
             st.session_state["app_return_customer_email"] = ""
         elif not st.session_state.get("_migrated_placeholder_email", False):
-            # 僅在初次載入時清除舊版本殘留之預填信箱，轉為背景提示
+            # 僅在初次載入時清除舊版本殘留之預填信箱
             if st.session_state.get("app_return_customer_email", "") in ["buyer01@gmail.com", default_email]:
                 st.session_state["app_return_customer_email"] = ""
             st.session_state["_migrated_placeholder_email"] = True
@@ -4555,7 +4554,7 @@ if menu == "📝 提交退換貨申請":
         customer_email = st.text_input(
             "聯絡電子信箱 (Email) *必填，接收審核判決通知", 
             key="app_return_customer_email", 
-            placeholder=sample_email
+            placeholder=""
         )
         category = st.selectbox("周邊商品類別 (僅限電腦周邊)", PERIPHERAL_CATEGORIES, key="app_return_category")
         
